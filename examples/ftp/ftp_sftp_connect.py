@@ -23,17 +23,19 @@ try:
     # robot.ftp is the same client as with FTP
     print(f"Connection uses SFTP: {robot.ftp.is_sftp}")
 
+    # Give the device first ("md:/"): the SDK finds its folder on the SFTP server.
+    # A path that starts with "/" is sent to the SFTP server as it is.
     while True:
-        path = input("\nEnter directory to list [/md:/], or 'q' to quit: ").strip()
+        path = input("\nEnter directory to list [md:/], or 'q' to quit: ").strip()
         if path.lower() == 'q':
             break
         if not path:
-            path = "/md:/"
+            path = "md:/"
 
         try:
             items = robot.ftp.direct_file_handling.get_listing(path)
         except Exception as e:
-            # The controller refused the path: show its answer and ask another one
+            # The controller refused the request: show its answer and ask another path
             message = str(e).split("\n")[0].strip()
             print(f"  Cannot list {path}: {message}")
             continue

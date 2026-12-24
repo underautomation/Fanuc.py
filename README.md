@@ -252,9 +252,10 @@ except FtpException as ex:
 ```
 
 FTP sends the password and the files in clear text. On an R-50iA with the option "SFTP Server" (S612),
-set `params.ftp.use_sftp` to True to connect with SFTP, which encrypts both. The client then uses port
-22 instead of 21. The methods of `robot.ftp`, the paths and the results stay the same. `ftp_user` and
-`ftp_password` are a user account of the controller: SFTP has no anonymous login.
+set `params.ftp.use_sftp` to True to connect with SFTP, which encrypts both. The client then uses TCP
+port 22 instead of 21. The methods of `robot.ftp` and their results stay the same, and the paths are
+written in the same way (`md:/MyPrg.tp`). `ftp_user` and `ftp_password` are a user account of the
+controller: SFTP has no anonymous login, and an empty user is refused with an `ArgumentException`.
 
 ```python
 from underautomation.fanuc.fanuc_robot import FanucRobot
@@ -283,9 +284,16 @@ robot.disconnect()
 
 Without `sftp_host_key_fingerprint`, the link is encrypted but any host key is accepted: the PC does not
 check which controller answers. To check it, read `robot.ftp.host_key_fingerprint` after a first
-connection (SHA-256 fingerprint in the OpenSSH form, `SHA256:` followed by base64), store it, and set it
-in `sftp_host_key_fingerprint` for the next connections. With SFTP, `FtpException.ReplyCode` is 0 and
-`ReplyMessage` holds the message of the controller.
+connection (SHA-256 fingerprint in the form that OpenSSH prints, `SHA256:` followed by 43 base64
+characters), store it, and set it in `sftp_host_key_fingerprint` for the next connections: `connect`
+then raises a `ConnectException` when the controller shows another key.
+
+With SFTP, `FtpException.ReplyCode` is always 0 and `ReplyMessage` holds the text of the controller. A
+path that starts with `/` is sent to the SFTP server as it is. The standalone client has
+`FtpClient().connect_sftp(ip, user, password)`, with an optional port (22 by default).
+
+This version was tested against a standard SSH server (OpenSSH). It is not yet validated on a real
+R-50iA: the layout of the folders of its SFTP server and the text of its error messages can differ.
 
 ### CGTP (web server of the controller)
 
@@ -553,6 +561,9 @@ python examples/launcher.py
 The scripts that move the robot (RMI, Stream Motion) need the surroundings of the robot to be checked
 first.
 
+The FTP scripts ask whether to connect with SFTP instead of FTP (R-50iA with the option "SFTP Server"),
+then the user account and the expected fingerprint of the host key.
+
 ### FTP
 
 | Script | What it does |
@@ -571,6 +582,8 @@ first.
 | [ftp_read_string_registers.py](examples/ftp/ftp_read_string_registers.py) | Reads the string registers (SR[1], SR[2]...). |
 | [ftp_read_system_variables.py](examples/ftp/ftp_read_system_variables.py) | Reads common system variables (robot name, host name, language...). |
 | [ftp_safety_status.py](examples/ftp/ftp_safety_status.py) | Reads the safety signals: E-Stop, deadman, fence, TP enable... |
+| [ftp_sftp_connect.py](examples/ftp/ftp_sftp_connect.py) | Connects with SFTP instead of FTP (R-50iA, option S612) and lists a folder. |
+| [ftp_sftp_host_key_fingerprint.py](examples/ftp/ftp_sftp_host_key_fingerprint.py) | Reads the fingerprint of the SFTP host key, then connects with this fingerprint and with another one. |
 | [ftp_summary_diagnostic.py](examples/ftp/ftp_summary_diagnostic.py) | Reads a complete diagnostic: position, safety, I/O, options, programs. |
 | [ftp_upload_file.py](examples/ftp/ftp_upload_file.py) | Uploads a file to the controller. |
 
@@ -708,7 +721,7 @@ Tutorial: [underautomation.com/fanuc/documentation/stream-motion](https://undera
 
 - **Python:** 3.7 to 3.13, with pythonnet 3.0.5.
 - **Operating systems:** Windows (.NET Framework), Linux and macOS (.NET runtime and `export PYTHONNET_RUNTIME=coreclr`).
-- **Controllers:** R-J3iB, R-30iA, R-30iB, R-30iB Plus, R-50iA (A-Cabinet, B-Cabinet, C-Cabinet, Mate and Compact DC), and ROBOGUIDE.
+- **Controllers:** R-J3iB, R-30iA, R-30iB, R-30iB Plus, R-50iA, and ROBOGUIDE.
 
 ## License
 

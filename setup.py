@@ -14,7 +14,7 @@ setuptools.setup(
     version=version,
     author="UnderAutomation",
     author_email="support@underautomation.com",
-    description="Communicate with Fanuc robot controllers and ROBOGUIDE over Telnet KCL, FTP, SNPX, CGTP, RMI and Stream Motion: registers, variables, I/O, programs, alarms, motion, kinematics",
+    description="Communicate with Fanuc robot controllers and ROBOGUIDE over Telnet KCL, FTP, SFTP, SNPX, CGTP, RMI and Stream Motion: registers, variables, I/O, programs, alarms, motion, kinematics",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://underautomation.com/fanuc",
@@ -25,7 +25,7 @@ setuptools.setup(
         "Issues": "https://github.com/underautomation/Fanuc.py/issues",
     },
     license="Commercial",
-    keywords=["robot", "industrial robot", "fanuc", "roboguide", "telnet", "kcl", "ftp", "snpx", "srtp", "rmi", "stream motion", "j519"],
+    keywords=["robot", "industrial robot", "fanuc", "roboguide", "telnet", "kcl", "ftp", "sftp", "snpx", "srtp", "rmi", "stream motion", "j519"],
     classifiers=[
         "Programming Language :: Python :: 3",
         "Operating System :: Microsoft :: Windows",
