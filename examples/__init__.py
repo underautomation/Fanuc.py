@@ -101,27 +101,75 @@ def get_telnet_password():
     return _get_setting("telnet_password", "Telnet KCL password", default="")
 
 # ==============================================================================
-# FTP settings
+# FTP and SFTP settings
 # ==============================================================================
-def get_ftp_user():
+def get_use_sftp():
     """
-    Gets the FTP username.
-    Default Fanuc FTP user is usually empty.
-    
+    Asks whether the files are transferred with SFTP instead of FTP.
+    SFTP needs an R-50iA controller with the option SFTP Server (S612).
+    Default is FTP.
+
     Returns:
-        str: FTP username
+        bool: True for SFTP, False for FTP
     """
+    answer = _get_setting("use_sftp", "Use SFTP instead of FTP (y/n)", default="n")
+    return answer.lower() in ("y", "yes")
+
+def get_ftp_user(use_sftp=False):
+    """
+    Gets the FTP username, or the SFTP username when use_sftp is True.
+    Default Fanuc FTP user is usually empty.
+    SFTP is not anonymous: it needs a user account of the controller.
+    The two logins are saved separately, both go to params.ftp.ftp_user.
+
+    Args:
+        use_sftp: True to ask the SFTP login instead of the FTP login
+
+    Returns:
+        str: Username
+    """
+    if use_sftp:
+        return _get_setting("sftp_user", "SFTP username (user account of the controller)")
     return _get_setting("ftp_user", "FTP username", default="")
 
-def get_ftp_password():
+def get_ftp_password(use_sftp=False):
     """
-    Gets the FTP password.
+    Gets the FTP password, or the SFTP password when use_sftp is True.
     Default Fanuc FTP password is usually empty.
-    
+
+    Args:
+        use_sftp: True to ask the SFTP password instead of the FTP password
+
     Returns:
-        str: FTP password
+        str: Password
     """
+    if use_sftp:
+        return _get_setting("sftp_password", "SFTP password", hide_default=True)
     return _get_setting("ftp_password", "FTP password", default="")
+
+def get_sftp_host_key_fingerprint():
+    """
+    Gets the expected fingerprint of the SFTP host key of the controller ("SHA256:...").
+    With a fingerprint, the connection is refused when the controller presents another key.
+    Enter '-' to accept any host key.
+    The example ftp/ftp_sftp_host_key_fingerprint.py reads the fingerprint of a controller.
+
+    Returns:
+        str: Fingerprint, or None to accept any host key
+    """
+    value = _get_setting("sftp_host_key_fingerprint", "Expected SFTP host key fingerprint ('-' to accept any key)", default="-")
+    return None if value == "-" else value
+
+def save_sftp_host_key_fingerprint(fingerprint):
+    """
+    Saves the fingerprint that get_sftp_host_key_fingerprint() proposes by default.
+
+    Args:
+        fingerprint: Fingerprint of the host key ("SHA256:..."), or None to accept any host key
+    """
+    config = _load_config()
+    config["sftp_host_key_fingerprint"] = fingerprint if fingerprint else "-"
+    _save_config(config)
 
 # ==============================================================================
 # CGTP settings
@@ -254,17 +302,18 @@ def setup_license():
 # ==============================================================================
 # Helper: Connect to robot with selected protocols
 # ==============================================================================
-def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enable_cgtp=False, enable_stream_motion=False):
+def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enable_cgtp=False, enable_stream_motion=False, use_sftp=None):
     """
     Creates a FanucRobot, sets up license, asks for connection settings,
     and connects with the specified protocols enabled.
     
     Args:
         enable_telnet: Enable Telnet/KCL protocol
-        enable_ftp: Enable FTP protocol
+        enable_ftp: Enable FTP protocol (robot.ftp), over FTP or SFTP
         enable_snpx: Enable SNPX protocol
         enable_cgtp: Enable CGTP Web Server protocol
         enable_stream_motion: Enable Stream Motion (J519 option)
+        use_sftp: True for SFTP, False for FTP, None to ask the user. Only used with enable_ftp
     
     Returns:
         FanucRobot: Connected robot instance
@@ -304,10 +353,21 @@ def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enab
         params.telnet.telnet_kcl_password = password
 
     if enable_ftp:
-        user = get_ftp_user()
-        pwd = get_ftp_password()
+        # FTP or SFTP: robot.ftp and its methods are the same, only this flag changes
+        if use_sftp is None:
+            use_sftp = get_use_sftp()
+        params.ftp.use_sftp = use_sftp
+
+        # Same properties for the FTP login and for the SFTP login
+        user = get_ftp_user(use_sftp)
+        pwd = get_ftp_password(use_sftp)
         params.ftp.ftp_user = user
         params.ftp.ftp_password = pwd
+
+        if use_sftp:
+            fingerprint = get_sftp_host_key_fingerprint()
+            if fingerprint:
+                params.ftp.sftp_host_key_fingerprint = fingerprint
 
     if enable_stream_motion:
         params.stream_motion.protocol_version = get_stream_motion_version()
@@ -321,7 +381,7 @@ def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enab
     # Connect
     protocols = []
     if enable_telnet: protocols.append("Telnet")
-    if enable_ftp: protocols.append("FTP")
+    if enable_ftp: protocols.append("SFTP" if use_sftp else "FTP")
     if enable_snpx: protocols.append("SNPX")
     if enable_cgtp: protocols.append("CGTP")
     if enable_stream_motion: protocols.append("Stream Motion")
@@ -342,6 +402,9 @@ def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enab
             raise SystemExit(1)
         raise
 
-    print("Connected successfully!\n")
+    print("Connected successfully!")
+    if enable_ftp and use_sftp:
+        print(f"SFTP host key of the controller: {robot.ftp.host_key_fingerprint}")
+    print()
 
     return robot

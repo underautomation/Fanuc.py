@@ -9,8 +9,8 @@
 [![License](https://img.shields.io/badge/license-commercial-blue)](https://underautomation.com/fanuc/eula)
 
 **UnderAutomation.Fanuc** is a Python package that communicates with Fanuc robot controllers (R-J3iB,
-R-30iA, R-30iB, R-50iA) and with **ROBOGUIDE**. Nothing is installed on the robot. No PCDK and no Robot
-Interface are needed on the PC.
+R-30iA, R-30iB, R-30iB Plus, R-50iA) and with **ROBOGUIDE**. Nothing is installed on the robot. No PCDK
+and no Robot Interface are needed on the PC.
 
 Use it to read and write variables, registers and I/O, run and stop programs, read and reset alarms,
 transfer files, read the state of the robot and move it, from a Python script. It also computes the
@@ -25,7 +25,7 @@ kinematics and plans trajectories offline.
 | Feature | Protocol | Controller option |
 | --- | --- | --- |
 | Run, pause, hold, abort programs, read and write variables, set and simulate ports | Telnet KCL | none |
-| Upload and download files, read variable files, registers, I/O, alarms, safety status, diagnostics | FTP | none |
+| Upload and download files, read variable files, registers, I/O, alarms, safety status, diagnostics | FTP, or SFTP on the R-50iA | none for FTP, S612 "SFTP Server" for SFTP |
 | Fast read and write of registers, I/O, flags, system variables, current position, alarms | SNPX | R553 "HMI Device SNPX" on FANUC America controllers (R650 FRA), none on FANUC Ltd. controllers (R651 FRL) |
 | Programs, source lines, variables, registers, I/O, comments, kinematics on the controller | CGTP (web server of the controller) | none |
 | Motion instructions sent from the PC, with a status per instruction | RMI | R912 |
@@ -204,10 +204,10 @@ speed = robot.snpx.integer_system_variables.read("$MCR.$GENOVERRIDE")
 robot.snpx.set_variable("$MCR.$GENOVERRIDE", 50)
 ```
 
-### FTP
+### FTP and SFTP
 
 FTP gives access to the files of the controller, and reads and decodes the variable files and the
-diagnostic files.
+diagnostic files. On an R-50iA, the same client can use SFTP instead, see below.
 
 ```python
 # Files
@@ -250,6 +250,42 @@ except FtpException as ex:
     # .NET exception: its members keep their .NET names
     print(ex.ProgramInUse, ex.ReplyMessage)
 ```
+
+FTP sends the password and the files in clear text. On an R-50iA with the option "SFTP Server" (S612),
+set `params.ftp.use_sftp` to True to connect with SFTP, which encrypts both. The client then uses port
+22 instead of 21. The methods of `robot.ftp`, the paths and the results stay the same. `ftp_user` and
+`ftp_password` are a user account of the controller: SFTP has no anonymous login.
+
+```python
+from underautomation.fanuc.fanuc_robot import FanucRobot
+from underautomation.fanuc.connection_parameters import ConnectionParameters
+
+params = ConnectionParameters("192.168.0.1")
+params.ftp.enable = True
+params.ftp.use_sftp = True
+params.ftp.ftp_user = "user"
+params.ftp.ftp_password = "password"
+
+# Optional: refuse the connection when the controller shows another host key
+# params.ftp.sftp_host_key_fingerprint = "SHA256:..."
+
+robot = FanucRobot()
+robot.connect(params)
+
+print(f"SFTP: {robot.ftp.is_sftp}")
+print(f"Host key: {robot.ftp.host_key_fingerprint}")
+
+safety = robot.ftp.get_safety_status()
+print(f"External E-Stop: {safety.external_e_stop}")
+
+robot.disconnect()
+```
+
+Without `sftp_host_key_fingerprint`, the link is encrypted but any host key is accepted: the PC does not
+check which controller answers. To check it, read `robot.ftp.host_key_fingerprint` after a first
+connection (SHA-256 fingerprint in the OpenSSH form, `SHA256:` followed by base64), store it, and set it
+in `sftp_host_key_fingerprint` for the next connections. With SFTP, `FtpException.ReplyCode` is 0 and
+`ReplyMessage` holds the message of the controller.
 
 ### CGTP (web server of the controller)
 
@@ -643,11 +679,17 @@ at 100% override.
 
 Tutorial: [underautomation.com/fanuc/documentation/telnet-enable-on-robot](https://underautomation.com/fanuc/documentation/telnet-enable-on-robot)
 
-### FTP
+### FTP and SFTP
+
+FTP:
 
 1. Go to **SETUP > Host Comm > FTP**.
 2. Set a user and a password.
 3. Do a cold start.
+
+SFTP, on the R-50iA with the system software V10.10P/24 or later: the option "SFTP Server" (S612) must
+be installed, and the server and a user account with a password configured on the controller. The steps
+are in the FANUC documentation of the option. The server listens on TCP port 22.
 
 ### SNPX
 
@@ -666,7 +708,7 @@ Tutorial: [underautomation.com/fanuc/documentation/stream-motion](https://undera
 
 - **Python:** 3.7 to 3.13, with pythonnet 3.0.5.
 - **Operating systems:** Windows (.NET Framework), Linux and macOS (.NET runtime and `export PYTHONNET_RUNTIME=coreclr`).
-- **Controllers:** R-J3iB, R-30iA, R-30iB, R-50iA, and ROBOGUIDE.
+- **Controllers:** R-J3iB, R-30iA, R-30iB, R-30iB Plus, R-50iA (A-Cabinet, B-Cabinet, C-Cabinet, Mate and Compact DC), and ROBOGUIDE.
 
 ## License
 
