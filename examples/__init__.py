@@ -400,6 +400,15 @@ def connect_robot(enable_telnet=False, enable_ftp=False, enable_snpx=False, enab
             print("\nPlease register a valid license first.")
             print("Get a free trial at: https://underautomation.com/license")
             raise SystemExit(1)
+        readable = error_msg.split("\n")[0].strip()
+        if enable_ftp and use_sftp and "SFTP" in readable:
+            # Refused login, other host key, no SFTP server...: the first line is the message of the SDK,
+            # the rest is the .NET stack trace
+            safe_msg = readable.encode("ascii", errors="replace").decode("ascii")
+            print(f"\nConnection failed: {safe_msg}")
+            print("\nRun the example again to change the SFTP user, the password or the expected")
+            print("fingerprint of the host key ('-' accepts any key).")
+            raise SystemExit(1)
         raise
 
     print("Connected successfully!")

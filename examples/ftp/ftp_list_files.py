@@ -17,7 +17,8 @@ print("=" * 60)
 robot = connect_robot(enable_ftp=True)
 
 try:
-    current_path = "/md:/"
+    # Device first ("md:/"): this form works with FTP and with SFTP
+    current_path = "md:/"
 
     while True:
         print(f"\nListing: {current_path}")
@@ -42,12 +43,15 @@ try:
             # Go up one level
             parts = current_path.rstrip('/').rsplit('/', 1)
             current_path = parts[0] if parts[0] else "/"
+            if current_path.endswith(':'):
+                current_path += '/'  # the folder of a device is written "md:/"
         elif user_input:
-            # Navigate to subdirectory
-            if not user_input.startswith('/'):
-                current_path = current_path.rstrip('/') + '/' + user_input
-            else:
+            # A path with a device ("fr:/") or that starts with "/" replaces the current path
+            if user_input.startswith('/') or ':' in user_input.split('/')[0]:
                 current_path = user_input
+            else:
+                # Navigate to subdirectory
+                current_path = current_path.rstrip('/') + '/' + user_input
 
 finally:
     robot.disconnect()

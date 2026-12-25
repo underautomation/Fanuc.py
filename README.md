@@ -255,7 +255,8 @@ FTP sends the password and the files in clear text. On an R-50iA with the option
 set `params.ftp.use_sftp` to True to connect with SFTP, which encrypts both. The client then uses TCP
 port 22 instead of 21. The methods of `robot.ftp` and their results stay the same, and the paths are
 written in the same way (`md:/MyPrg.tp`). `ftp_user` and `ftp_password` are a user account of the
-controller: SFTP has no anonymous login, and an empty user is refused with an `ArgumentException`.
+controller: SFTP has no anonymous login, and an empty user is refused with an `ArgumentException`. The
+SDK logs in with this name and this password: login with a key is not supported.
 
 ```python
 from underautomation.fanuc.fanuc_robot import FanucRobot
@@ -286,14 +287,21 @@ Without `sftp_host_key_fingerprint`, the link is encrypted but any host key is a
 check which controller answers. To check it, read `robot.ftp.host_key_fingerprint` after a first
 connection (SHA-256 fingerprint in the form that OpenSSH prints, `SHA256:` followed by 43 base64
 characters), store it, and set it in `sftp_host_key_fingerprint` for the next connections: `connect`
-then raises a `ConnectException` when the controller shows another key.
+then raises a `ConnectException` when the controller shows another key. Only `None` or an empty string
+accepts any key: a value made of spaces only raises an `ArgumentException`.
 
 With SFTP, `FtpException.ReplyCode` is always 0 and `ReplyMessage` holds the text of the controller. A
 path that starts with `/` is sent to the SFTP server as it is. The standalone client has
-`FtpClient().connect_sftp(ip, user, password)`, with an optional port (22 by default).
+`FtpClient().connect_sftp(ip, user, password)`, with an optional port (22 by default). `ftp_timeout_ms`
+is the timeout of the connection and of each operation: with 0 or a negative value, the connection keeps
+a timeout of 30 seconds and the operations have no timeout.
 
 This version was tested against a standard SSH server (OpenSSH). It is not yet validated on a real
-R-50iA: the layout of the folders of its SFTP server and the text of its error messages can differ.
+R-50iA, nor with ROBOGUIDE. Two things can differ on the controller: the folders of its SFTP server,
+which the SDK uses to translate a path such as `md:/MyPrg.tp`, and the directory of the user at login.
+The methods that read and decode a file of the controller (`get_safety_status`,
+`get_all_errors_list`, `known_variable_files`...) read it in the login directory: they work when this
+directory is the device MD:. The text of the error messages of the controller can also differ.
 
 ### CGTP (web server of the controller)
 
@@ -562,7 +570,9 @@ The scripts that move the robot (RMI, Stream Motion) need the surroundings of th
 first.
 
 The FTP scripts ask whether to connect with SFTP instead of FTP (R-50iA with the option "SFTP Server"),
-then the user account and the expected fingerprint of the host key.
+then the user account and the expected fingerprint of the host key. When the SFTP connection fails, they
+print the message of the SDK and stop: run the script again to enter another user or another
+fingerprint, or `-` to accept any key.
 
 ### FTP
 
