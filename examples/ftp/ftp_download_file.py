@@ -18,7 +18,7 @@ print("=" * 60)
 robot = connect_robot(enable_ftp=True)
 
 try:
-    remote_path = input("Enter remote file path (e.g. /md:/summary.dg): ").strip()
+    remote_path = input("Enter remote file path (e.g. md:/summary.dg): ").strip()
     if not remote_path:
         print("No path provided.")
     else:

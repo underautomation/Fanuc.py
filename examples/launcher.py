@@ -26,7 +26,7 @@ CATEGORY_ICONS = {
 }
 CATEGORY_DESCRIPTIONS = {
     "cgtp":       "CGTP Web Server - programs, variables, registers, I/O, kinematics",
-    "ftp":        "File Transfer Protocol - read/write files, registers, diagnostics",
+    "ftp":        "FTP and SFTP - read/write files, registers, diagnostics",
     "kinematics": "Kinematics - offline forward & inverse kinematics, no connection needed",
     "snpx":       "SNPX industrial protocol - fast real-time register & I/O access",
     "telnet":     "Telnet KCL - send commands, read variables, control I/O",

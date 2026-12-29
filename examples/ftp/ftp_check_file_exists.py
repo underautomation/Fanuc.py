@@ -18,7 +18,7 @@ robot = connect_robot(enable_ftp=True)
 
 try:
     while True:
-        path = input("Enter file or directory path to check (e.g. /md:/summary.dg) [q to quit]: ").strip()
+        path = input("Enter file or directory path to check (e.g. md:/summary.dg) [q to quit]: ").strip()
         if path.lower() == 'q':
             break
         if not path:
